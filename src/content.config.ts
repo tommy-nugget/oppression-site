@@ -26,6 +26,8 @@ const concerts = defineCollection({
     ticketLink: z.string().url().optional(),
     lineup: z.string().optional(),
     announcedSoon: z.boolean().default(false),
+    // Postponed show with no new date yet, e.g. "2027". Shown in Upcoming instead of the date.
+    rescheduledTo: z.string().optional(),
   }),
 });
 

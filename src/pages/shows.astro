@@ -4,11 +4,18 @@ import { getCollection } from 'astro:content';
 
 const all = await getCollection('concerts');
 const now = new Date();
-const upcoming = all.filter((c) => c.data.date >= now).sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
-const past = all.filter((c) => c.data.date < now).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+// Rescheduled shows (no new date yet) stay in Upcoming, listed after the dated ones.
+const dated = all.filter((c) => !c.data.rescheduledTo && c.data.date >= now).sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
+const rescheduled = all.filter((c) => c.data.rescheduledTo);
+const upcoming = [...dated, ...rescheduled];
+const past = all.filter((c) => !c.data.rescheduledTo && c.data.date < now).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 
 function formatDate(d: Date) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function dateLabel(c: (typeof all)[number]) {
+  return c.data.rescheduledTo ?? formatDate(c.data.date);
 }
 
 const countryCodes: Record<string, string> = {
@@ -25,7 +32,7 @@ function otherActs(lineup?: string) {
   return acts.length > 0 ? acts.join(', ') : null;
 }
 
-const eventSchemas = upcoming.map((c) => ({
+const eventSchemas = dated.map((c) => ({
   '@context': 'https://schema.org',
   '@type': 'MusicEvent',
   name: c.data.eventName,
@@ -62,7 +69,7 @@ const eventSchemas = upcoming.map((c) => ({
       <div class="shows-list">
         {upcoming.map((c) => (
           <div class="shows-row">
-            <div class="shows-date">{formatDate(c.data.date)}</div>
+            <div class="shows-date">{dateLabel(c)}</div>
             <div class="shows-place">{c.data.city}, {countryCode(c.data.country)}</div>
             <div class="shows-event">
               {c.data.eventName}
@@ -71,7 +78,7 @@ const eventSchemas = upcoming.map((c) => ({
                   type="button"
                   class="poster-icon-btn"
                   data-poster={c.data.poster}
-                  data-caption={`${c.data.eventName} — ${c.data.city}, ${countryCode(c.data.country)} — ${formatDate(c.data.date)}`}
+                  data-caption={`${c.data.eventName} — ${c.data.city}, ${countryCode(c.data.country)} — ${dateLabel(c)}`}
                   aria-label="View poster"
                 >
                   <svg class="poster-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -82,7 +89,9 @@ const eventSchemas = upcoming.map((c) => ({
               )}
             </div>
             <div class="shows-action">
-              {c.data.ticketLink
+              {c.data.rescheduledTo
+                ? <span class="shows-status">Rescheduled</span>
+                : c.data.ticketLink
                 ? <a class="shows-ticket-link" href={c.data.ticketLink} target="_blank" rel="noopener">Tickets</a>
                 : <span class="shows-status">TBA</span>}
             </div>
